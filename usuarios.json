@@ -1,0 +1,69 @@
+{
+ "formato": "portal-disolle-usuarios",
+ "v": 1,
+ "gerado": "2026-12-02T20:02:48.485Z",
+ "usuarios": [
+  {
+   "nome": "José",
+   "login": "admin",
+   "regs": [
+    "Alexandre",
+    "Diretos",
+    "Exportação",
+    "JOSE LUIS",
+    "KLEBER",
+    "Liane",
+    "Roana",
+    "Televendas"
+   ],
+   "admin": true,
+   "salt": "Z02RpT4+d21QyxcUIGhrZw==",
+   "it": 150000,
+   "hash": "L2XL92AhqoLVSCA6+mi4hOQ1nZ/elagldx2nw4V3Upk="
+  },
+  {
+   "nome": "Kleber",
+   "login": "kleber",
+   "regs": [
+    "KLEBER"
+   ],
+   "admin": false,
+   "salt": "IvzFQeHIEW48OKVg2UyEjg==",
+   "it": 150000,
+   "hash": "BvAcIcq9sE337Xwd4gSkI2kHccoWwGXqGvu8yMyc1OE="
+  },
+  {
+   "nome": "Roana",
+   "login": "roana",
+   "regs": [
+    "Roana"
+   ],
+   "admin": false,
+   "salt": "XJzFovUH0Km3CCRETw42Lg==",
+   "it": 150000,
+   "hash": "JvIf0jTM2KQH884ZbnjU3x72CDyP1onuEJEtECFiBZ0="
+  },
+  {
+   "nome": "Liane",
+   "login": "liane",
+   "regs": [
+    "Liane"
+   ],
+   "admin": false,
+   "salt": "2LUDjdvVkOVtUj1Eb+ysiQ==",
+   "it": 150000,
+   "hash": "P+XJ88Tbtmj19WS23qXRhFqHw1wXoPU3KxeGUKZm8g4="
+  },
+  {
+   "nome": "Paulo",
+   "login": "paulo",
+   "regs": [
+    "Exportação"
+   ],
+   "admin": false,
+   "salt": "GNlP9jH6C/7TlzW+jeDYiA==",
+   "it": 150000,
+   "hash": "o5nxxC0DlJTDzzp4AX+D/wrw9SlY8BPZeZk0BC4mxTA="
+  }
+ ]
+}
