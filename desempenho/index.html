@@ -73,6 +73,19 @@ td.rep{padding-left:26px}
 .nota{color:var(--mut);font-size:12px;margin-top:10px}
 .vazio{padding:40px;text-align:center;color:var(--mut)}
 .phead{display:none}
+tr.rp{cursor:pointer}tr.rp:hover td{background:#fbf6ef}tr.rp td:first-child{text-decoration:underline dotted #c9b9a3;text-underline-offset:3px}
+.drw{position:fixed;inset:0;background:rgba(20,20,20,.35);display:none;z-index:20}
+.drw.on{display:block}
+.drw .pn{position:absolute;right:0;top:0;bottom:0;width:min(920px,100%);background:#fff;box-shadow:-8px 0 30px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.drw .hd{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.drw .hd h3{margin:0;font-size:17px}.drw .hd .s{color:var(--mut);font-size:12.5px}
+.drw .x{margin-left:auto;border:0;background:none;font-size:24px;line-height:1;cursor:pointer;color:var(--mut)}
+.drw .tg{display:flex;gap:6px;padding:10px 18px 0;flex-wrap:wrap}
+.drw .tg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font-size:12.5px;font-weight:600}
+.drw .tg button.on{background:#141414;color:#fff;border-color:#141414}
+.drw .bd{overflow:auto;padding:8px 18px 18px;flex:1}
+.drw table th{position:sticky;top:0}
+.drw .sh{display:inline-block;height:6px;border-radius:3px;background:var(--brm);vertical-align:middle;margin-right:6px}
 @media print{
   @page{size:A4 landscape;margin:9mm}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -118,11 +131,16 @@ td.rep{padding-left:26px}
   </section>
 
   <div class="tbl"><table id="tb"><thead></thead><tbody></tbody></table></div>
-  <p class="nota">Realizado = valor total dos pedidos (FAPEDIDO) pela data do pedido, com os filtros da consulta. Meta = planilha de metas (aba Usuarios), por código do representante. Projeção = realizado ÷ dias úteis decorridos × dias úteis do mês (segunda a sexta, sem feriados). Var. ano compara com o mesmo mês do ano anterior (no mês atual, usa a projeção).</p>
+  <p class="nota">Realizado = valor total dos pedidos (FAPEDIDO) pela data do pedido, com os filtros da consulta. Meta = planilha de metas (aba Usuarios), por código do representante. Projeção = realizado ÷ dias úteis decorridos × dias úteis do mês (segunda a sexta, sem feriados). Var. ano compara com o mesmo mês do ano anterior (no mês atual, usa a projeção). Clique num representante para ver os clientes que compõem o valor (últimos 13 meses).</p>
 </div>
 
+<div class="drw" id="drw" role="dialog" aria-modal="true" aria-labelledby="dT"><div class="pn">
+  <div class="hd"><div><h3 id="dT"></h3><div class="s" id="dS"></div></div><button class="btn" id="dCsv" style="margin-left:auto">CSV</button><button class="x" id="dX" aria-label="Fechar">×</button></div>
+  <div class="tg" id="dTg"><button data-v="mes" class="on">Compraram no mês</button><button data-v="perd">Compraram no ano anterior e não neste mês</button></div>
+  <div class="bd"><table id="dTb"><thead></thead><tbody></tbody></table></div>
+</div></div>
 <script>
-const DADOS="dados.json";
+const DADOS="dados.json",CLIENTES="clientes.json";
 const MESES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -297,19 +315,66 @@ function tabela(L){
   let h="";
   for(const {g,l,s} of G){const ab=st.todos||st.abertos.has(g);
     h+=linha(s,"grp"+(ab?" aberto":""),`${esc(g)} <span class="mut" style="font-weight:400">· ${l.length} repr.</span>`).replace('<tr class="grp',`<tr data-g="${esc(g)}" class="grp`);
-    if(ab)h+=l.sort(cmp).map(x=>linha(x,"",`${esc(x.r.nome||x.r.nomeMeta)}<span class="cod">${esc(x.r.cod)}</span>`)).join("")}
+    if(ab)h+=l.sort(cmp).map(x=>linha(x,"",`${esc(x.r.nome||x.r.nomeMeta)}<span class="cod">${esc(x.r.cod)}</span>`).replace('<tr class="">',`<tr class="rp" data-rep="${esc(x.r.cod)}" title="Ver clientes">`)).join("")}
   if(G.length>1)h+=linha(soma(L),"tot","Total");
   $("tb").tBodies[0].innerHTML=h||'<tr><td class="vazio" colspan="10">Nenhum representante com meta ou venda no mês.</td></tr>';
 }
 $("tb").addEventListener("click",e=>{
   const th=e.target.closest("th");if(th){const c=th.dataset.c;if(st.sort===c)st.dir*=-1;else{st.sort=c;st.dir=c==="nome"?1:-1}render();return}
+  const rp=e.target.closest("tr.rp");if(rp){abrirClientes(rp.dataset.rep);return}
   const tr=e.target.closest("tr.grp");if(tr){const g=tr.dataset.g;if(st.todos){st.todos=false;st.abertos=new Set(REGS)}st.abertos.has(g)?st.abertos.delete(g):st.abertos.add(g);render()}
 });
 
+/* ---------- clientes do representante ---------- */
+let CL=null,dRep=null,dVis="mes",dLin=[];
+async function carregarClientes(){
+  if(CL)return CL;
+  const r=await fetch(CLIENTES+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
+  const j=await r.json();const V=new Map();
+  for(const [i,ym,ci,t,p,u] of j.vendas||[]){const k=i+"|"+ym;if(!V.has(k))V.set(k,[]);V.get(k).push({ci,t,p,u})}
+  CL={j,V};return CL;
+}
+async function abrirClientes(cod){
+  dRep=REPS.find(r=>r.cod===cod);if(!dRep)return;
+  $("drw").classList.add("on");$("dT").textContent=(dRep.nome||dRep.nomeMeta)+" · "+dRep.cod;$("dS").textContent="Carregando clientes…";$("dTb").tBodies[0].innerHTML="";$("dTb").tHead.innerHTML="";
+  try{await carregarClientes()}catch(e){$("dS").innerHTML=`<span class="neg">Não foi possível carregar clientes.json (${esc(e.message)}).</span>`;return}
+  desenharClientes();$("dX").focus();
+}
+function desenharClientes(){
+  const ym=$("fMes").value,ya=ymAdd(ym,-12),{j,V}=CL,C=j.clientes;
+  for(const b of $("dTg").children)b.classList.toggle("on",b.dataset.v===dVis);
+  if(dRep.i<0||ym<j.desde){$("dS").textContent=dRep.i<0?"Sem pedidos registrados para este representante.":`O detalhe por cliente cobre a partir de ${ymLabel(j.desde)}.`;$("dTb").tBodies[0].innerHTML="";$("dTb").tHead.innerHTML="";dLin=[];return}
+  const cur=V.get(dRep.i+"|"+ym)||[],ant=new Map((V.get(dRep.i+"|"+ya)||[]).map(x=>[x.ci,x]));
+  const tot=cur.reduce((a,x)=>a+x.t,0),temAnt=ya>=j.desde;
+  if(dVis==="mes"){
+    dLin=cur.map(x=>({c:C[x.ci],t:x.t,p:x.p,u:x.u,a:ant.get(x.ci)?.t||0})).sort((a,b)=>b.t-a.t);
+    $("dS").textContent=`${ymLabel(ym)} · ${dLin.length} clientes · ${brl(tot)}`+(dRep.meta?` · meta ${brl(metaDe(dRep,ym))}`:"");
+    $("dTb").tHead.innerHTML="<tr><th>Cliente</th><th>Cidade/UF</th><th>Pedidos</th><th>Valor</th><th>% do rep.</th><th>Última compra</th>"+(temAnt?`<th>${ymLabel(ya)}</th>`:"")+"</tr>";
+    const mx=dLin[0]?.t||1;
+    $("dTb").tBodies[0].innerHTML=dLin.map(x=>`<tr><td>${esc(x.c[1]||"—")}<span class="cod">${esc(x.c[0])}</span></td><td>${esc([x.c[2],x.c[3]].filter(Boolean).join("/"))}</td><td>${x.p}</td><td>${brl(x.t)}</td><td><span class="sh" style="width:${Math.max(2,x.t/mx*50)}px"></span>${pctf(tot?x.t/tot:0)}</td><td>${dBR(x.u)}</td>${temAnt?`<td class="${x.a?"":"mut"}">${x.a?brl(x.a):"novo no mês"}</td>`:""}</tr>`).join("")||'<tr><td colspan="7" class="vazio">Nenhum cliente comprou neste mês.</td></tr>';
+  }else{
+    const ja=new Set(cur.map(x=>x.ci));
+    dLin=[...ant.values()].filter(x=>!ja.has(x.ci)).map(x=>({c:C[x.ci],t:0,p:0,u:x.u,a:x.t})).sort((a,b)=>b.a-a.a);
+    $("dS").textContent=temAnt?`${dLin.length} clientes compraram em ${ymLabel(ya)} (${brl(dLin.reduce((a,x)=>a+x.a,0))}) e ainda não em ${ymLabel(ym)}`:"Sem dados do ano anterior para comparar.";
+    $("dTb").tHead.innerHTML=`<tr><th>Cliente</th><th>Cidade/UF</th><th>Valor em ${ymLabel(ya)}</th><th>Compra em ${ymLabel(ya)}</th></tr>`;
+    $("dTb").tBodies[0].innerHTML=dLin.map(x=>`<tr><td>${esc(x.c[1]||"—")}<span class="cod">${esc(x.c[0])}</span></td><td>${esc([x.c[2],x.c[3]].filter(Boolean).join("/"))}</td><td>${brl(x.a)}</td><td>${dBR(x.u)}</td></tr>`).join("")||`<tr><td colspan="4" class="vazio">${temAnt?"Todos os clientes do ano anterior já compraram neste mês.":"O detalhe por cliente guarda os últimos 13 meses; "+ymLabel(ya)+" está fora desse período."}</td></tr>`;
+  }
+}
+const dBR=s=>s?s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4):"–";
+function fecharClientes(){$("drw").classList.remove("on");dRep=null}
+$("dX").onclick=fecharClientes;
+$("drw").addEventListener("click",e=>{if(e.target.id==="drw")fecharClientes()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&dRep)fecharClientes()});
+$("dTg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;dVis=b.dataset.v;desenharClientes()});
+$("dCsv").onclick=()=>{if(!dRep)return;const ym=$("fMes").value,f=v=>String(Math.round(v*100)/100).replace(".",",");
+  const rows=[["Código","Cliente","Cidade","UF","Pedidos","Valor","Última compra","Valor ano anterior"]].concat(dLin.map(x=>[x.c[0],x.c[1],x.c[2],x.c[3],x.p,f(x.t),dBR(x.u),f(x.a)]));
+  const csv="﻿"+rows.map(r=>r.map(c=>/[;"\n]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':c).join(";")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`clientes_${dRep.cod}_${ym}${dVis==="perd"?"_sem_compra":""}.csv`;a.click()};
+
 function render(){if(!J||!J.M)return;const ym=$("fMes").value,L=linhas(ym);tiles(L,ym);chart1(ym);chart2(ym);tabela(L)}
-["fMes","fReg"].forEach(id=>$(id).addEventListener("change",render));
+["fMes","fReg"].forEach(id=>$(id).addEventListener("change",()=>{render();if(dRep)desenharClientes()}));
 $("fBusca").addEventListener("input",render);
-$("bAtu").onclick=carregar;
+$("bAtu").onclick=()=>{CL=null;carregar()};
 $("bCsv").onclick=()=>{
   const ym=$("fMes").value,L=linhas(ym),f=v=>v==null||!isFinite(v)?"":String(Math.round(v*100)/100).replace(".",",");
   const rows=[["Regional","Código","Representante","Meta","Realizado","% meta","Projeção","Falta","Pedidos","Clientes","Ano anterior","Var. ano %"]].concat(L.map(x=>[x.r.reg,x.r.cod,x.r.nome||x.r.nomeMeta,f(x.meta),f(x.real),x.pct==null?"":f(x.pct*100),f(x.proj),f(x.falta),x.ped,x.cli,f(x.ant),x.var==null?"":f(x.var*100)]));
