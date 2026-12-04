@@ -131,7 +131,7 @@ tr.rp{cursor:pointer}tr.rp:hover td{background:#fbf6ef}tr.rp td:first-child{text
   </section>
 
   <div class="tbl"><table id="tb"><thead></thead><tbody></tbody></table></div>
-  <p class="nota">Realizado = valor total dos pedidos (FAPEDIDO) pela data do pedido, com os filtros da consulta. Meta = planilha de metas (aba Usuarios), por código do representante. Projeção = realizado ÷ dias úteis decorridos × dias úteis do mês (segunda a sexta, sem feriados). Var. ano compara com o mesmo mês do ano anterior (no mês atual, usa a projeção). Clique num representante para ver os clientes que compõem o valor (últimos 13 meses).</p>
+  <p class="nota">Realizado = valor total dos pedidos (FAPEDIDO) pela data do pedido, com os filtros da consulta. Meta = planilha de metas (aba Usuarios), por código do representante; a regional segue o gestor da planilha (quando ele é uma regional) e, se não houver, a tabela 001_Regionais. Projeção = realizado ÷ dias úteis decorridos × dias úteis do mês (segunda a sexta, sem feriados). Var. ano compara com o mesmo mês do ano anterior (no mês atual, usa a projeção). Clique num representante para ver os clientes que compõem o valor (últimos 13 meses).</p>
 </div>
 
 <div class="drw" id="drw" role="dialog" aria-modal="true" aria-labelledby="dT"><div class="pn">
@@ -181,6 +181,8 @@ function preparar(){
     let r=byCod.get(cod);
     if(!r){const g=regsSql.find(x=>norm(x)===norm(gestor));r={cod,nome,reg:g||String(gestor||"").trim(),i:-1};byCod.set(cod,r)}
     if(nome)r.nomeMeta=nome;r.meta=m;
+    // regional = gestor da planilha de metas, quando o gestor corresponde a uma regional conhecida
+    {const g=[...regsSql,...(window.PORTAL_REGS||[])].find(x=>norm(x)===norm(gestor));if(g)r.reg=g}
   }
   // nomes de regional sem diferenciar maiúsculas/acentos ("Kleber" = "KLEBER"); usa a grafia do portal quando houver
   const canon=new Map();for(const g of (window.PORTAL_REGS||[]))canon.set(norm(g),g);
