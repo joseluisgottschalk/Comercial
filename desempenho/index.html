@@ -179,11 +179,14 @@ function preparar(){
   const regsSql=[...new Set(J.reps.map(r=>r[2]).filter(Boolean))];
   for(const [cod,nome,gestor,m] of J.metas||[]){
     let r=byCod.get(cod);
-    if(!r){const g=regsSql.find(x=>norm(x)===norm(gestor));r={cod,nome,reg:g||"",i:-1};byCod.set(cod,r)}
+    if(!r){const g=regsSql.find(x=>norm(x)===norm(gestor));r={cod,nome,reg:g||String(gestor||"").trim(),i:-1};byCod.set(cod,r)}
     if(nome)r.nomeMeta=nome;r.meta=m;
   }
-  REPS=[...byCod.values()].map(r=>({...r,reg:r.reg||"Sem regional"}));
-  if(window.PORTAL_REGS)REPS=REPS.filter(r=>PORTAL_REGS.includes(r.reg));
+  // nomes de regional sem diferenciar maiúsculas/acentos ("Kleber" = "KLEBER"); usa a grafia do portal quando houver
+  const canon=new Map();for(const g of (window.PORTAL_REGS||[]))canon.set(norm(g),g);
+  const nomeReg=g=>{if(!g)return "Sem regional";const k=norm(g);if(!canon.has(k))canon.set(k,g);return canon.get(k)};
+  REPS=[...byCod.values()].map(r=>({...r,reg:nomeReg(r.reg)}));
+  if(window.PORTAL_REGS){const ok=new Set(PORTAL_REGS.map(norm));REPS=REPS.filter(r=>ok.has(norm(r.reg)))}
   // índices
   const okI=new Set(REPS.map(r=>r.i).filter(i=>i>=0));
   J.M=new Map();for(const [i,ym,t,p,c] of J.mensal)if(okI.has(i))J.M.set(i+"|"+ym,{t,p,c});
