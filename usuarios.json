@@ -1,7 +1,7 @@
 {
  "formato": "portal-disolle-usuarios",
  "v": 1,
- "gerado": "2026-12-15T16:44:58.908Z",
+ "gerado": "2026-12-15T16:46:23.962Z",
  "usuarios": [
   {
    "nome": "José",
@@ -85,16 +85,14 @@
   {
    "nome": "Tatiani",
    "login": "tatiani",
-   "regs": [
-    "Televendas"
-   ],
+   "regs": [],
    "admin": false,
    "abas": [
     "mix"
    ],
-   "salt": "9LaT7zNi7Nz+ccsfbSC+2w==",
+   "salt": "qasodvHJz7g0Kvf/hn3pCA==",
    "it": 150000,
-   "hash": "nuHEuLFssZmGy2AU6ZybbreZDKwCSSH6f6DLm+7vNIQ="
+   "hash": "YVKYSDgnpTkQklxs4sdhVdR7sxuavmN1Li7QDZVDPKA="
   }
  ]
 }
