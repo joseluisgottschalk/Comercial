@@ -1,7 +1,7 @@
 {
  "formato": "portal-disolle-usuarios",
  "v": 1,
- "gerado": "2026-12-03T12:11:25.932Z",
+ "gerado": "2026-12-15T11:51:37.405Z",
  "usuarios": [
   {
    "nome": "José",
@@ -64,6 +64,17 @@
    "salt": "GNlP9jH6C/7TlzW+jeDYiA==",
    "it": 150000,
    "hash": "o5nxxC0DlJTDzzp4AX+D/wrw9SlY8BPZeZk0BC4mxTA="
+  },
+  {
+   "nome": "Marcele",
+   "login": "marcele",
+   "regs": [
+    "Televendas"
+   ],
+   "admin": false,
+   "salt": "hUQgqRfXVIA9SX6ZHuUt1g==",
+   "it": 150000,
+   "hash": "l83EnJjjUjGJTfx/eDPFn6muXRh93jGjRF4XZl/6cM0="
   }
  ]
 }
