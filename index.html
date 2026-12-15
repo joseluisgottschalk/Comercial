@@ -149,8 +149,8 @@ code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12.5px}
       <div class="wrap">
         <div class="card">
           <h2>Usuários do portal</h2>
-          <p class="note">Cada pessoa entra com o próprio usuário e senha. A regional define o que ela vê nas abas que têm filtro de regional (Potencial de vendas por linha e Régua de representantes; o Mix de cliente fica aberto para todos). Sem regional marcada = acesso a todas.</p>
-          <div style="overflow-x:auto"><table id="tbU"><thead><tr><th style="min-width:160px">Nome</th><th style="min-width:120px">Usuário</th><th>Regionais</th><th style="min-width:130px">Perfil</th><th style="min-width:150px">Nova senha</th><th></th></tr></thead><tbody></tbody></table></div>
+          <p class="note">Cada pessoa entra com o próprio usuário e senha. A regional define o que ela vê nas abas que têm filtro de regional (Potencial de vendas por linha e Régua de representantes; o Mix de cliente fica aberto para todos). Sem regional marcada = acesso a todas. Em <b>Abas liberadas</b>, desmarque as abas que a pessoa não deve ver.</p>
+          <div style="overflow-x:auto"><table id="tbU"><thead><tr><th style="min-width:160px">Nome</th><th style="min-width:120px">Usuário</th><th>Regionais</th><th>Abas liberadas</th><th style="min-width:130px">Perfil</th><th style="min-width:150px">Nova senha</th><th></th></tr></thead><tbody></tbody></table></div>
           <div class="row"><button class="btn" id="uAdd">+ Adicionar usuário</button><button class="btn br" id="uExp">Gerar usuarios.json</button></div>
           <p class="msg" id="uMsg"></p>
         </div>
@@ -239,7 +239,7 @@ async function abrirSessao(u,pw){
     const s=new Set();for(const g of regs)for(const c of (m.porReg.get(g)||[]))s.add(c);
     reps=[...s];
   }
-  SES={login:u.login,nome:u.nome||u.login,admin:!!u.admin,regs:regs.length?regs:null,reps,exp:Date.now()+CFG.sessaoHoras*3600e3};
+  SES={login:u.login,nome:u.nome||u.login,admin:!!u.admin,regs:regs.length?regs:null,abas:Array.isArray(u.abas)?u.abas:null,reps,exp:Date.now()+CFG.sessaoHoras*3600e3};
   sessionStorage.setItem("portalDS",JSON.stringify(SES));
   // usado só pela aba Avaliação de preços para entrar sem pedir a senha de novo
   if(pw) sessionStorage.setItem("portalDS_cred",JSON.stringify({l:u.login,p:pw}));
@@ -255,6 +255,7 @@ async function iniciar(){
   PUB=await carregarUsuarios();
   if(SES){ // confere se o usuário ainda existe no arquivo publicado
     if(PUB.usuarios.length&&!PUB.usuarios.some(u=>u.login===SES.login)){sair();return}
+    {const u=PUB.usuarios.find(x=>x.login===SES.login);if(u){SES.abas=Array.isArray(u.abas)?u.abas:null;sessionStorage.setItem("portalDS",JSON.stringify(SES))}} // abas liberadas valem sem precisar sair
     entrarApp();return;
   }
   if(!PUB.usuarios.length&&!PUB.erro){mostra("vSetup");return}
@@ -288,8 +289,9 @@ $("fSetup").addEventListener("submit",async e=>{
 
 /* ---------- abas ---------- */
 const frames={};
+function abasDoUsuario(){return CFG.abas.filter(a=>!SES.abas||SES.abas.includes(a.id))}
 function abas(){
-  const L=[...CFG.abas];if(SES.admin)L.push({id:"usuarios",t:"Usuários"});
+  const L=abasDoUsuario();if(SES.admin)L.push({id:"usuarios",t:"Usuários"});
   $("tabs").innerHTML=L.map(a=>`<a href="#${a.id}" data-id="${a.id}">${esc(a.t)}${a.url===null?'<span class="dev">em breve</span>':''}</a>`).join("");
   return L;
 }
@@ -305,8 +307,9 @@ function entrarApp(ir){
 function rota(){
   if(!SES)return;
   if(SES.exp<Date.now()){sair();return}
-  const L=[...CFG.abas,...(SES.admin?[{id:"usuarios"}]:[])];
-  let id=location.hash.slice(1);if(!L.some(a=>a.id===id))id=CFG.abas.find(a=>a.url)?.id||CFG.abas[0].id;
+  const L=[...abasDoUsuario(),...(SES.admin?[{id:"usuarios"}]:[])];
+  let id=location.hash.slice(1);if(!L.some(a=>a.id===id))id=(L.find(a=>a.url)||L[0]||{}).id;
+  if(!id){$("main").innerHTML='<div class="view"><div class="empty"><div class="ring"></div><h2>Sem abas liberadas</h2><p>Peça ao administrador para liberar o seu acesso.</p></div></div>';return}
   for(const a of $("tabs").children)a.classList.toggle("on",a.dataset.id===id);
   for(const k in frames)frames[k].hidden=k!==id;
   $("vUsers").hidden=id!=="usuarios";
@@ -332,7 +335,7 @@ $("sair").onclick=sair;
 let RASC=null; // {usuarios:[...], novas:{login:senha}}
 function uMsg(t,c){$("uMsg").textContent=t||"";$("uMsg").className="msg "+(c||"")}
 async function telaUsuarios(){
-  if(!RASC)RASC={usuarios:PUB.usuarios.map(u=>({...u,regs:[...(u.regs||[])]})),novas:{}};
+  if(!RASC)RASC={usuarios:PUB.usuarios.map(u=>({...u,regs:[...(u.regs||[])],abas:Array.isArray(u.abas)?[...u.abas]:undefined})),novas:{}};
   const m=await mapaRegional();
   const todas=new Set(m.regionais);for(const u of RASC.usuarios)for(const g of u.regs||[])todas.add(g);
   const regs=[...todas].sort((a,b)=>a.localeCompare(b,"pt-BR"));
@@ -341,12 +344,16 @@ async function telaUsuarios(){
     <td><input type="text" data-i="${i}" data-k="login" value="${esc(u.login)}" autocapitalize="none" aria-label="Usuário"></td>
     <td><div class="regs">${regs.map(g=>{const on=(u.regs||[]).includes(g);return `<label class="${on?"on":""}"><input type="checkbox" data-i="${i}" data-reg="${esc(g)}" ${on?"checked":""}>${esc(g)}</label>`}).join("")}</div>
         <div class="note" style="margin-top:4px">${(u.regs||[]).length?"":"Vê todas as regionais"}</div></td>
+    <td><div class="regs">${CFG.abas.map(a=>{const on=!u.abas||u.abas.includes(a.id);return `<label class="${on?"on":""}"><input type="checkbox" data-i="${i}" data-aba="${a.id}" ${on?"checked":""}>${esc(a.t)}</label>`}).join("")}</div>
+        <div class="note" style="margin-top:4px">${!u.abas?"Todas as abas":u.abas.length?u.abas.length+" de "+CFG.abas.length+" abas":"Nenhuma aba: não conseguirá usar o portal"}</div></td>
     <td><select data-i="${i}" data-k="admin" aria-label="Perfil"><option value="0">Usuário</option><option value="1" ${u.admin?"selected":""}>Administrador</option></select></td>
     <td><input type="password" data-i="${i}" data-k="senha" autocomplete="new-password" value="${esc(RASC.novas[i]||"")}" placeholder="${u.hash?"Manter atual":"Obrigatória"}" aria-label="Nova senha"></td>
     <td><button class="x" data-del="${i}" title="Remover usuário" aria-label="Remover">×</button></td></tr>`).join("");
 }
 $("tbU").addEventListener("change",e=>{
   const t=e.target,i=+t.dataset.i;if(isNaN(i))return;const u=RASC.usuarios[i];
+  if(t.dataset.aba!==undefined){const id=t.dataset.aba;let L=u.abas?[...u.abas]:CFG.abas.map(a=>a.id);if(t.checked){if(!L.includes(id))L.push(id)}else L=L.filter(x=>x!==id);
+    u.abas=CFG.abas.every(a=>L.includes(a.id))?undefined:CFG.abas.map(a=>a.id).filter(x=>L.includes(x));telaUsuarios();uMsg("Alterações ainda não publicadas: gere o usuarios.json.");return}
   if(t.dataset.reg!==undefined){const g=t.dataset.reg;u.regs=u.regs||[];if(t.checked){if(!u.regs.includes(g))u.regs.push(g)}else u.regs=u.regs.filter(x=>x!==g);telaUsuarios();uMsg("Alterações ainda não publicadas: gere o usuarios.json.");return}
   const k=t.dataset.k;
   if(k==="senha"){if(t.value)RASC.novas[i]=t.value;else delete RASC.novas[i];return}
@@ -368,16 +375,17 @@ $("uExp").onclick=async()=>{
   if(lg.some(x=>!x)){uMsg("Todos os usuários precisam de login.","er");return}
   if(new Set(lg).size!==lg.length){uMsg("Há usuários (logins) repetidos.","er");return}
   if(!L.some(u=>u.admin)){uMsg("Mantenha pelo menos um administrador.","er");return}
+  const semAba=L.filter(u=>Array.isArray(u.abas)&&!u.abas.length);if(semAba.length){uMsg("Libere pelo menos uma aba para: "+semAba.map(u=>u.nome||u.login).join(", ")+" (ou remova o usuário).","er");return}
   const falta=L.filter((u,i)=>!u.hash&&!RASC.novas[i]);if(falta.length){uMsg("Defina a senha de: "+falta.map(u=>u.nome||u.login).join(", ")+".","er");return}
   const curtas=L.filter((u,i)=>RASC.novas[i]&&RASC.novas[i].length<8);if(curtas.length){uMsg("Use pelo menos 8 caracteres na senha de: "+curtas.map(u=>u.nome||u.login).join(", ")+".","er");return}
   uMsg("Gerando…");
   const out=[];
-  for(let i=0;i<L.length;i++){const u=L[i];const o={nome:u.nome,login:u.login,regs:(u.regs||[]).slice().sort(),admin:!!u.admin};
+  for(let i=0;i<L.length;i++){const u=L[i];const o={nome:u.nome,login:u.login,regs:(u.regs||[]).slice().sort(),admin:!!u.admin};if(Array.isArray(u.abas))o.abas=u.abas.slice();
     if(RASC.novas[i]){o.salt=b64(crypto.getRandomValues(new Uint8Array(16)));o.it=ITER;o.hash=await hashSenha(RASC.novas[i],o.salt,ITER)}else{o.salt=u.salt;o.it=u.it||ITER;o.hash=u.hash}
     out.push(o)}
   const pkg={formato:"portal-disolle-usuarios",v:1,gerado:new Date().toISOString(),usuarios:out};
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(pkg,null,1)],{type:"application/json"}));a.download="usuarios.json";document.body.appendChild(a);a.click();a.remove();
-  PUB=pkg;RASC={usuarios:out.map(u=>({...u,regs:[...u.regs]})),novas:{}};telaUsuarios();
+  PUB=pkg;RASC={usuarios:out.map(u=>({...u,regs:[...u.regs],abas:Array.isArray(u.abas)?[...u.abas]:undefined})),novas:{}};telaUsuarios();
   uMsg("usuarios.json gerado. Envie o arquivo ao repositório Comercial no GitHub para publicar.","ok");
 };
 

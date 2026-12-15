@@ -6,6 +6,7 @@
 var PORTAL_URL="../", EXIGE=true;
 var s=null;try{s=JSON.parse(sessionStorage.getItem("portalDS")||"null")}catch(e){}
 if(s&&!(s.exp>Date.now()))s=null;
+if(s&&s.abas&&s.abas.indexOf("desempenho")<0){document.documentElement.style.display="none";throw new Error("Sem acesso a esta aba do portal")}
 window.PORTAL=s;window.PORTAL_REGS=s&&s.regs&&s.regs.length?s.regs:null;
 if(!s&&EXIGE){document.documentElement.style.display="none";try{(window.top!==window?window.top:window).location.replace(PORTAL_URL)}catch(e){location.replace(PORTAL_URL)}throw new Error("Acesse pelo Portal Comercial")}
 if(window.top!==window)document.documentElement.classList.add("portal");
